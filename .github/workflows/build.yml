@@ -1,0 +1,59 @@
+name: Build PayNest APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Create project and build
+        run: |
+          mkdir -p app/src/main/res/drawable
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' apply false }
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+            namespace 'top.viralzonex.paynest'
+            compileSdk 35
+            defaultConfig { applicationId 'top.viralzonex.paynest'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' }
+            signingConfigs { app { storeFile file('key.p12'); storeType 'PKCS12'; storePassword '0d2664a6724c6b560406ba28'; keyAlias 'paynest'; keyPassword '0d2664a6724c6b560406ba28' } }
+            buildTypes { release { signingConfig signingConfigs.app } }
+            lint { checkReleaseBuilds false }
+          }
+          dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
+          EOF
+          cat > app/src/main/res/drawable/ic.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0A3D22" android:pathData="M0,0h108v108H0z"/>
+            <path android:fillColor="#F8DC8C" android:fillType="evenOdd" android:pathData="M36,28h24a18,18 0,0 1,0 36H48v18H36z M48,39v14h11a7,7 0,0 0,0 -14z"/>
+          </vector>
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="PayNest" android:icon="@drawable/ic">
+              <meta-data android:name="asset_statements" android:value='[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://hack.viralzonex.top"}}]'/>
+              <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true">
+                <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://hack.viralzonex.top/"/>
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="hack.viralzonex.top"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          echo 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 | base64 -d > app/key.p12
+          gradle assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: PayNest-APK, path: app/build/outputs/apk/release/app-release.apk }
